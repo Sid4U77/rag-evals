@@ -64,6 +64,46 @@ evals/
 └── README.md
 ```
 
+## HTTP backend
+
+`backend/` serves the evaluation harness over HTTP with FastAPI +
+uvicorn. `POST /run` executes the real `evaluate.py` (all 50
+questions, scored by its own `score_answer`) and returns the score
+plus per-question results; `GET /report` returns the last saved
+report without re-running anything.
+
+```bash
+cd evals
+# The harness itself is stdlib-only; the backend adds FastAPI + uvicorn:
+pip install -r backend/requirements.txt
+
+# Start the server
+uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Endpoints:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Status and whether a report has been saved |
+| `POST /run` | Run the full 50-question evaluation; returns score, accuracy, fact/abstention splits, per-question results, and the report text (also saves `eval_report.md`) |
+| `GET /report` | Return the last saved `eval_report.md` (404 until the first run) |
+
+```bash
+curl -X POST http://127.0.0.1:8000/run
+# -> {"score": 50, "total": 50, "accuracy": 100.0,
+#     "fact_correct": 45, "fact_total": 45,
+#     "abstain_correct": 5, "abstain_total": 5,
+#     "results": [{"id": 1, "type": "fact", "question": "...",
+#                  "passed": true, "answer": "...", "source": "sun.txt"}, ...]}
+
+curl http://127.0.0.1:8000/report
+# -> {"score": 50, "total": 50, "report": "# RAG Evaluation Report\n\n**Score: 50/50 ..."}
+```
+
+Note: each `POST /run` re-runs the whole harness and overwrites
+`eval_report.md`, exactly like running `python3 evaluate.py`.
+
 ## Honest limits
 
 - Keyword matching is a rough check: an answer can contain the
